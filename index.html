@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EMI Calculator</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --card: #ffffff;
+    --text: #1b1f2a;
+    --muted: #5d6578;
+    --border: #e1e4ee;
+    --accent: #1f6feb;
+    --accent-soft: #e6efff;
+    --interest: #f59e0b;
+    --error: #c62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1218;
+      --card: #181c25;
+      --text: #eceff6;
+      --muted: #9aa3b8;
+      --border: #2a3040;
+      --accent: #5b9bff;
+      --accent-soft: #1d2a44;
+      --interest: #fbbf24;
+      --error: #ff8a80;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 24px 16px 48px; }
+  h1 { font-size: 1.6rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 20px; }
+  .grid { display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 800px) { .grid { grid-template-columns: 1.1fr 1fr; } }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 20px;
+  }
+  .field { margin-bottom: 20px; }
+  .field:last-child { margin-bottom: 0; }
+  .row { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 6px; }
+  label { font-weight: 600; font-size: .95rem; }
+  .num {
+    display: flex; align-items: center; gap: 6px;
+    border: 1px solid var(--border); border-radius: 8px;
+    padding: 4px 10px; background: var(--bg);
+  }
+  .num:focus-within { border-color: var(--accent); }
+  .num span { color: var(--muted); font-size: .9rem; }
+  .num input {
+    border: 0; background: transparent; color: var(--text);
+    font-size: 1rem; width: 120px; text-align: right; outline: none;
+    font-family: inherit;
+  }
+  input[type=range] { width: 100%; accent-color: var(--accent); }
+  .hint { color: var(--muted); font-size: .8rem; display: flex; justify-content: space-between; }
+  .err { color: var(--error); font-size: .82rem; min-height: 1.1em; margin-top: 2px; }
+  .seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+  .seg button {
+    border: 0; background: transparent; color: var(--muted);
+    padding: 5px 12px; cursor: pointer; font-size: .85rem; font-family: inherit;
+  }
+  .seg button[aria-pressed=true] { background: var(--accent); color: #fff; }
+  .emi-box { text-align: center; padding: 8px 0 16px; }
+  .emi-label { color: var(--muted); font-size: .9rem; }
+  .emi-val { font-size: 2.3rem; font-weight: 700; color: var(--accent); }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 4px; }
+  .stat { background: var(--bg); border-radius: 10px; padding: 12px; }
+  .stat .k { color: var(--muted); font-size: .8rem; }
+  .stat .v { font-weight: 600; font-size: 1.05rem; }
+  .bar { height: 12px; border-radius: 6px; overflow: hidden; display: flex; margin: 16px 0 8px; background: var(--border); }
+  .bar .p { background: var(--accent); }
+  .bar .i { background: var(--interest); }
+  .legend { display: flex; gap: 16px; font-size: .82rem; color: var(--muted); }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+  .tip {
+    margin-top: 16px; background: var(--accent-soft); border-radius: 10px;
+    padding: 12px 14px; font-size: .88rem;
+  }
+  .tip a { color: var(--accent); }
+  h2 { font-size: 1.05rem; margin: 0 0 12px; }
+  .tbl-wrap { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: .88rem; min-width: 480px; }
+  th, td { padding: 8px 10px; text-align: right; border-bottom: 1px solid var(--border); }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--muted); font-weight: 600; }
+  .foot { color: var(--muted); font-size: .78rem; margin-top: 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>EMI Calculator</h1>
+  <p class="sub">Enter loan amount, interest rate and tenure to see your monthly EMI.</p>
+
+  <div class="grid">
+    <section class="card" aria-label="Loan inputs">
+      <div class="field">
+        <div class="row">
+          <label for="amount">Loan amount</label>
+          <div class="num"><span>₹</span><input id="amount" type="text" inputmode="numeric" autocomplete="off"></div>
+        </div>
+        <input id="amountR" type="range" min="10000" max="10000000" step="10000" aria-label="Loan amount slider">
+        <div class="hint"><span>₹10,000</span><span>₹1 Cr</span></div>
+        <div class="err" id="amountE"></div>
+      </div>
+
+      <div class="field">
+        <div class="row">
+          <label for="rate">Interest rate (p.a.)</label>
+          <div class="num"><input id="rate" type="text" inputmode="decimal" autocomplete="off"><span>%</span></div>
+        </div>
+        <input id="rateR" type="range" min="1" max="40" step="0.1" aria-label="Interest rate slider">
+        <div class="hint"><span>1%</span><span>40%</span></div>
+        <div class="err" id="rateE"></div>
+      </div>
+
+      <div class="field">
+        <div class="row">
+          <label for="tenure">Tenure</label>
+          <div style="display:flex;gap:8px;align-items:center">
+            <div class="seg" role="group" aria-label="Tenure unit">
+              <button type="button" id="uY" aria-pressed="true">Years</button>
+              <button type="button" id="uM" aria-pressed="false">Months</button>
+            </div>
+            <div class="num"><input id="tenure" type="text" inputmode="numeric" autocomplete="off" style="width:60px"></div>
+          </div>
+        </div>
+        <input id="tenureR" type="range" aria-label="Tenure slider">
+        <div class="hint"><span id="tMin"></span><span id="tMax"></span></div>
+        <div class="err" id="tenureE"></div>
+      </div>
+    </section>
+
+    <section class="card" aria-live="polite">
+      <div class="emi-box">
+        <div class="emi-label">Monthly EMI</div>
+        <div class="emi-val" id="emi">—</div>
+      </div>
+      <div class="stats">
+        <div class="stat"><div class="k">Principal</div><div class="v" id="sP">—</div></div>
+        <div class="stat"><div class="k">Total interest</div><div class="v" id="sI">—</div></div>
+        <div class="stat"><div class="k">Total payment</div><div class="v" id="sT">—</div></div>
+        <div class="stat"><div class="k">Number of EMIs</div><div class="v" id="sN">—</div></div>
+      </div>
+      <div class="bar" aria-hidden="true"><div class="p" id="barP"></div><div class="i" id="barI"></div></div>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--accent)"></span>Principal <b id="lP"></b></span>
+        <span><span class="dot" style="background:var(--interest)"></span>Interest <b id="lI"></b></span>
+      </div>
+      <div class="tip">
+        Every EMI paid late is reported to the credit bureaus and can pull your CIBIL score down.
+        Set up auto-debit so it's never missed.
+        <a href="https://creditsamadhaan.com/guides/how-to-improve-cibil-score/" target="_blank" rel="noopener">How to improve your CIBIL score</a>
+      </div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-top:16px">
+    <h2>Year-wise repayment schedule</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>Year</th><th>Principal paid</th><th>Interest paid</th><th>Balance</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <p class="foot">EMI = P × r × (1+r)<sup>n</sup> / ((1+r)<sup>n</sup> − 1), where r is the monthly rate (annual rate ÷ 12 ÷ 100) and n is the number of months. Figures are estimates; actual EMI may differ slightly by lender rounding and processing fees.</p>
+  </section>
+</div>
+
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var unit = 'Y'; // 'Y' or 'M'
+
+  var fmt = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 });
+  var inr = function (n) { return '₹' + fmt.format(Math.round(n)); };
+
+  var LIMITS = {
+    amount: { min: 1000, max: 100000000 },
+    rate:   { min: 0,    max: 100 },
+    months: { min: 1,    max: 480 }
+  };
+
+  function parseNum(s) {
+    var n = parseFloat(String(s).replace(/,/g, '').trim());
+    return isFinite(n) ? n : NaN;
+  }
+
+  function setTenureSlider() {
+    var r = $('tenureR');
+    if (unit === 'Y') {
+      r.min = 1; r.max = 40; r.step = 1;
+      $('tMin').textContent = '1 yr'; $('tMax').textContent = '40 yrs';
+    } else {
+      r.min = 3; r.max = 480; r.step = 1;
+      $('tMin').textContent = '3 mo'; $('tMax').textContent = '480 mo';
+    }
+  }
+
+  function readInputs() {
+    var errs = { amount: '', rate: '', tenure: '' };
+    var P = parseNum($('amount').value);
+    var rate = parseNum($('rate').value);
+    var t = parseNum($('tenure').value);
+
+    if (isNaN(P)) errs.amount = 'Enter a valid amount.';
+    else if (P < LIMITS.amount.min) errs.amount = 'Minimum amount is ₹1,000.';
+    else if (P > LIMITS.amount.max) errs.amount = 'Maximum amount is ₹10 crore.';
+
+    if (isNaN(rate)) errs.rate = 'Enter a valid rate.';
+    else if (rate < LIMITS.rate.min || rate > LIMITS.rate.max) errs.rate = 'Rate must be between 0% and 100%.';
+
+    var n = unit === 'Y' ? t * 12 : t;
+    if (isNaN(t)) errs.tenure = 'Enter a valid tenure.';
+    else if (n < LIMITS.months.min || n > LIMITS.months.max || n !== Math.floor(n))
+      errs.tenure = unit === 'Y' ? 'Tenure must be a whole number of 1–40 years.' : 'Tenure must be 1–480 whole months.';
+
+    return { P: P, rate: rate, n: n, errs: errs };
+  }
+
+  function calcEMI(P, annualRate, n) {
+    var r = annualRate / 12 / 100;
+    if (r === 0) return P / n;
+    var f = Math.pow(1 + r, n);
+    return P * r * f / (f - 1);
+  }
+
+  function clearOutput() {
+    ['emi', 'sP', 'sI', 'sT', 'sN', 'lP', 'lI'].forEach(function (id) { $(id).textContent = id === 'emi' ? '—' : (id === 'lP' || id === 'lI' ? '' : '—'); });
+    $('barP').style.width = '0'; $('barI').style.width = '0';
+    $('rows').innerHTML = '';
+  }
+
+  function render() {
+    var d = readInputs();
+    $('amountE').textContent = d.errs.amount;
+    $('rateE').textContent = d.errs.rate;
+    $('tenureE').textContent = d.errs.tenure;
+    if (d.errs.amount || d.errs.rate || d.errs.tenure) { clearOutput(); return; }
+
+    var emi = calcEMI(d.P, d.rate, d.n);
+    var total = emi * d.n;
+    var interest = total - d.P;
+
+    $('emi').textContent = inr(emi);
+    $('sP').textContent = inr(d.P);
+    $('sI').textContent = inr(interest);
+    $('sT').textContent = inr(total);
+    $('sN').textContent = d.n;
+    var pPct = (d.P / total) * 100;
+    $('barP').style.width = pPct + '%';
+    $('barI').style.width = (100 - pPct) + '%';
+    $('lP').textContent = pPct.toFixed(0) + '%';
+    $('lI').textContent = (100 - pPct).toFixed(0) + '%';
+
+    // Year-wise schedule
+    var r = d.rate / 12 / 100, bal = d.P, html = '';
+    var yp = 0, yi = 0;
+    for (var m = 1; m <= d.n; m++) {
+      var i = bal * r;
+      var p = emi - i;
+      if (m === d.n) p = bal; // clear rounding residue
+      bal = Math.max(0, bal - p);
+      yp += p; yi += i;
+      if (m % 12 === 0 || m === d.n) {
+        html += '<tr><td>Year ' + Math.ceil(m / 12) + '</td><td>' + inr(yp) + '</td><td>' + inr(yi) + '</td><td>' + inr(bal) + '</td></tr>';
+        yp = 0; yi = 0;
+      }
+    }
+    $('rows').innerHTML = html;
+  }
+
+  // ---- wiring ----
+  function syncFromSlider(sliderId, inputId, formatter) {
+    $(sliderId).addEventListener('input', function () {
+      $(inputId).value = formatter ? formatter($(sliderId).value) : $(sliderId).value;
+      render();
+    });
+  }
+  function syncToSlider(inputId, sliderId) {
+    $(inputId).addEventListener('input', function () {
+      var v = parseNum($(inputId).value);
+      if (!isNaN(v)) $(sliderId).value = v;
+      render();
+    });
+  }
+
+  syncFromSlider('amountR', 'amount', function (v) { return fmt.format(+v); });
+  syncToSlider('amount', 'amountR');
+  $('amount').addEventListener('blur', function () {
+    var v = parseNum($('amount').value);
+    if (!isNaN(v)) $('amount').value = fmt.format(v);
+  });
+
+  syncFromSlider('rateR', 'rate');
+  syncToSlider('rate', 'rateR');
+
+  syncFromSlider('tenureR', 'tenure');
+  syncToSlider('tenure', 'tenureR');
+
+  function setUnit(u) {
+    if (u === unit) return;
+    var t = parseNum($('tenure').value);
+    unit = u;
+    $('uY').setAttribute('aria-pressed', u === 'Y');
+    $('uM').setAttribute('aria-pressed', u === 'M');
+    setTenureSlider();
+    if (!isNaN(t)) {
+      var conv = u === 'M' ? Math.round(t * 12) : Math.max(1, Math.round(t / 12));
+      $('tenure').value = conv;
+      $('tenureR').value = conv;
+    }
+    render();
+  }
+  $('uY').addEventListener('click', function () { setUnit('Y'); });
+  $('uM').addEventListener('click', function () { setUnit('M'); });
+
+  // defaults
+  $('amount').value = fmt.format(500000);
+  $('amountR').value = 500000;
+  $('rate').value = '10.5';
+  $('rateR').value = 10.5;
+  setTenureSlider();
+  $('tenure').value = 5;
+  $('tenureR').value = 5;
+  render();
+})();
+</script>
+</body>
+</html>
